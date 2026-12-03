@@ -81,28 +81,6 @@ require("lazy").setup({
     end,
   },
   {
-    "zbirenbaum/copilot.lua",
-    cmd = "Copilot",
-    event = "InsertEnter",
-    config = function()
-      require("copilot").setup({
-        suggestion = { enabled = true },
-        panel = { enabled = false },
-        filetypes = {
-          markdown = true, help = true, gitcommit = true,
-        },
-      })
-    end,
-  },
-  {
-    "CopilotC-Nvim/CopilotChat.nvim",
-    branch = "main",
-    dependencies = {
-      { "zbirenbaum/copilot.lua" }, { "nvim-lua/plenary.nvim" },
-    },
-    opts = { show_help = "yes" },
-  },
-  {
     "pwntester/octo.nvim",
     dependencies = {
       "nvim-lua/plenary.nvim","nvim-telescope/telescope.nvim",
@@ -143,65 +121,7 @@ require("lazy").setup({
       })
     end,
   },
-
-  -- DAP core + UI + deps
-  "mfussenegger/nvim-dap",
-  { "nvim-neotest/nvim-nio" },
-  {
-    "rcarriga/nvim-dap-ui",
-    dependencies = { "mfussenegger/nvim-dap","nvim-neotest/nvim-nio" },
-  },
-  { "theHamsta/nvim-dap-virtual-text",
-    dependencies = { "mfussenegger/nvim-dap" } },
-
-  -- DAP adapters via mason
-  {
-    "jay-babu/mason-nvim-dap.nvim",
-    dependencies = { "williamboman/mason.nvim","mfussenegger/nvim-dap" },
-    config = function()
-      require("mason-nvim-dap").setup({
-        ensure_installed = { "debugpy","js-debug-adapter" },
-        automatic_installation = true,
-      })
-    end,
-  },
-
-  -- Python DAP helper
-  { "mfussenegger/nvim-dap-python" },
-
-  -- JS/TS/React via vscode-js-debug
-  {
-    "mxsdev/nvim-dap-vscode-js",
-    dependencies = { "mfussenegger/nvim-dap" },
-  },
 })
-
--- WSL clipboard
-if vim.fn.has("wsl") == 1 then
-  vim.g.clipboard = {
-    name = "win32yank-wsl",
-    copy = {
-      ["+"] = "win32yank.exe -i --crlf",
-      ["*"] = "win32yank.exe -i --crlf",
-    },
-    paste = {
-      ["+"] = "win32yank.exe -o --lf",
-      ["*"] = "win32yank.exe -o --lf",
-    },
-    cache_enabled = 0,
-  }
-end
-
--- Paste + strip \r
-vim.keymap.set("n","<leader>p",function()
-  local ok,text = pcall(vim.fn.getreg,"+")
-  if ok and type(text)=="string" then
-    vim.fn.setreg("+", text:gsub("\r",""))
-    vim.cmd('normal! "+p')
-  else
-    vim.notify("Clipboard read failed", vim.log.levels.WARN)
-  end
-end,{ desc = "Paste + (strip \\r)" })
 
 -- Editor opts
 vim.o.expandtab = true
@@ -209,6 +129,7 @@ vim.o.shiftwidth = 4
 vim.o.tabstop = 4
 vim.o.softtabstop = 4
 vim.o.ignorecase = true
+-- vim.g.clipboard = "osc52"
 vim.o.clipboard = "unnamedplus"
 vim.o.cursorline = true
 vim.o.colorcolumn = "80"
@@ -347,16 +268,6 @@ vim.api.nvim_create_user_command("GptWrap",function(o)
 end,{ nargs="*", complete="file",
      desc="Wrap file(s) and open ChatGPT" })
 
--- CopilotChat maps
-vim.keymap.set("n","<leader>cc",":CopilotChatToggle<CR>",
-  { desc="Toggle Copilot Chat" })
-vim.keymap.set("v","<leader>ce",":CopilotChatExplain<CR>",
-  { desc="Explain selection" })
-vim.keymap.set("v","<leader>cf",":CopilotChatFix<CR>",
-  { desc="Fix selection" })
-vim.keymap.set("v","<leader>ct",":CopilotChatTests<CR>",
-  { desc="Generate tests" })
-
 vim.keymap.set("n","<leader>e",":Vex<CR>",{ desc="Vertical Explorer" })
 vim.keymap.set('n','<CR>','o<Esc>k',{ noremap=true, silent=true })
 vim.keymap.set('n','<leader><CR>','O<Esc>j',
@@ -377,95 +288,7 @@ vim.keymap.set("n","<leader>p",":cprev<CR>",
 vim.keymap.set("n","<leader>co",":copen<CR>",
   { noremap=true, silent=true })
 
--- ================
--- DAP configuration
--- ================
-local dap = require("dap")
-local dapui = require("dapui")
-require("nvim-dap-virtual-text").setup()
-dapui.setup({
-  layouts = {
-    { elements = { "scopes","breakpoints","stacks" },
-      size = 40, position="left" },
-    { elements = { "repl","console" },
-      size = 10, position="bottom" },
-  },
-})
-dap.listeners.after.event_initialized["dapui"] = function() dapui.open() end
-dap.listeners.before.event_terminated["dapui"] =
-  function() dapui.close() end
-dap.listeners.before.event_exited["dapui"] =
-  function() dapui.close() end
 
--- DAP keymaps
-local dm = { noremap = true, silent = true }
-vim.keymap.set("n","<F5>",function() dap.continue() end,dm)
-vim.keymap.set("n","<F10>",function() dap.step_over() end,dm)
-vim.keymap.set("n","<F11>",function() dap.step_into() end,dm)
-vim.keymap.set("n","<F12>",function() dap.step_out() end,dm)
-vim.keymap.set("n","<leader>db",function() dap.toggle_breakpoint() end,dm)
-vim.keymap.set("n","<leader>dB",function()
-  dap.set_breakpoint(vim.fn.input("Breakpoint cond: "))
-end,dm)
-vim.keymap.set("n","<leader>dr",function() dap.repl.toggle() end,dm)
-vim.keymap.set("n","<leader>du",function() dapui.toggle() end,dm)
-vim.keymap.set("n","<leader>dl",function() dap.run_last() end,dm)
-
--- Python DAP (debugpy via Mason)
-local ok_py, dappy = pcall(require,"dap-python")
-if ok_py then
-  local mason = vim.fn.stdpath("data")..
-    "/mason/packages/debugpy/venv/bin/python"
-  dappy.setup(mason)
-end
-
--- Python attach preset (debugpy 5678)
-dap.configurations.python = dap.configurations.python or {}
-table.insert(dap.configurations.python, {
-  type = "python",
-  request = "attach",
-  name = "Attach (debugpy 5678)",
-  connect = { host = "127.0.0.1", port = 5678 },
-  justMyCode = false,
-})
-
--- JS/TS/React: vscode-js-debug via Mason
-local ok_js, js = pcall(require,"dap-vscode-js")
-if ok_js then
-  local js_path = vim.fn.stdpath("data").."/mason/packages/js-debug-adapter"
-  js.setup({
-    node_path = "node",
-    debugger_path = js_path,
-    adapters = { "pwa-node","pwa-chrome","pwa-firefox","node-terminal" },
-  })
-  for _,lang in ipairs({
-    "typescript","javascript","typescriptreact","javascriptreact"
-  }) do
-    dap.configurations[lang] = {
-      {
-        type = "pwa-node",
-        request = "attach",
-        name = "Attach (node)",
-        processId = require("dap.utils").pick_process,
-        cwd = "${workspaceFolder}",
-      },
-      {
-        type = "pwa-chrome",
-        request = "launch",
-        name = "Chrome Vite (5173)",
-        url = "http://localhost:5173",
-        webRoot = "${workspaceFolder}",
-      },
-      {
-        type = "pwa-node",
-        request = "launch",
-        name = "Node file",
-        program = "${file}",
-        cwd = "${workspaceFolder}",
-        runtimeExecutable = "node",
-        sourceMaps = true,
-        skipFiles = { "<node_internals>/**" },
-      },
-    }
-  end
-end
+local termfeatures = vim.g.termfeatures or {}
+termfeatures.osc52 = false
+vim.g.termfeatures = termfeatures
